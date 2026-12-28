@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FocusFlow v2 - 功能跑通版</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 40px 20px;
+      font-family: "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      background: #ffffff;
+      color: #111827;
+    }
+    .container {
+      max-width: 520px;
+      margin: 0 auto;
+      border: 2px solid #9ca3af;
+      padding: 28px;
+      background: #fafafa;
+    }
+    h1 { margin: 0 0 6px; font-size: 26px; text-align: center; }
+    .subtitle { text-align: center; color: #374151; font-size: 14px; margin-bottom: 18px; }
+    .stats {
+      text-align: center;
+      font-size: 13px;
+      background: #eef2ff;
+      border: 1px solid #c7d2fe;
+      padding: 6px 10px;
+      margin-bottom: 18px;
+      color: #3730a3;
+    }
+    .timer-box {
+      border: 1px solid #d1d5db;
+      padding: 24px;
+      text-align: center;
+      background: #ffffff;
+      margin-bottom: 22px;
+    }
+    .time {
+      font-size: 64px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 16px;
+    }
+    .controls button {
+      padding: 8px 18px;
+      margin: 0 6px;
+      font-size: 15px;
+      border: 1px solid #4b5563;
+      background: #f3f4f6;
+      color: #111827;
+      cursor: pointer;
+    }
+    .controls button:hover { background: #e5e7eb; }
+    .todo-box h2 { font-size: 18px; margin: 0 0 12px; }
+    .todo-input-row { display: flex; gap: 8px; margin-bottom: 14px; }
+    .todo-input-row input {
+      flex: 1;
+      padding: 8px 10px;
+      border: 1px solid #6b7280;
+      font-size: 14px;
+    }
+    .todo-input-row button {
+      padding: 8px 14px;
+      border: 1px solid #4b5563;
+      background: #e5e7eb;
+      cursor: pointer;
+    }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 10px;
+      border-bottom: 1px solid #e5e7eb;
+      font-size: 14px;
+    }
+    li.done span { text-decoration: line-through; color: #9ca3af; }
+    .del-btn {
+      border: 1px solid #d1d5db;
+      background: #fff;
+      color: #b91c1c;
+      font-size: 12px;
+      padding: 2px 8px;
+      cursor: pointer;
+    }
+    .note { margin-top: 16px; font-size: 12px; color: #6b7280; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>FocusFlow 番茄钟</h1>
+    <div class="subtitle">v2 功能版（倒计时 + 待办 + localStorage 持久化）</div>
+    <div class="stats">今日已完成专注：<strong id="pomoCount">2</strong> 个 · 数据已自动保存到本地</div>
+    <div class="timer-box">
+      <div class="time" id="display">25:00</div>
+      <div class="controls">
+        <button id="startBtn">开始</button>
+        <button id="pauseBtn">暂停</button>
+        <button id="resetBtn">重置</button>
+      </div>
+    </div>
+    <div class="todo-box">
+      <h2>今日待办</h2>
+      <div class="todo-input-row">
+        <input id="taskInput" type="text" placeholder="输入今天要专注的事..." />
+        <button id="addBtn">添加</button>
+      </div>
+      <ul id="taskList"></ul>
+    </div>
+    <div class="note">FocusFlow v2 Functional · 第 2/4 期成果</div>
+  </div>
+  <script>
+    const KEY_TASKS = "focusflow_v2_tasks";
+    const KEY_COUNT = "focusflow_v2_count";
+    let seconds = 25 * 60;
+    let timerId = null;
+    let tasks = JSON.parse(localStorage.getItem(KEY_TASKS) || "null") || [
+      { text: "剪辑第 2 期 AI 教程视频", done: true },
+      { text: "整理本地存储提示词模板", done: false }
+    ];
+    let pomoCount = Number(localStorage.getItem(KEY_COUNT) || 2);
+
+    const display = document.getElementById("display");
+    const listEl = document.getElementById("taskList");
+    const countEl = document.getElementById("pomoCount");
+    const inputEl = document.getElementById("taskInput");
+
+    function renderTimer() {
+      const m = String(Math.floor(seconds / 60)).padStart(2, "0");
+      const s = String(seconds % 60).padStart(2, "0");
+      display.textContent = `${m}:${s}`;
+    }
+    function saveAndRenderTasks() {
+      localStorage.setItem(KEY_TASKS, JSON.stringify(tasks));
+      localStorage.setItem(KEY_COUNT, String(pomoCount));
+      countEl.textContent = String(pomoCount);
+      listEl.innerHTML = "";
+      tasks.forEach((t, idx) => {
+        const li = document.createElement("li");
+        if (t.done) li.className = "done";
+        const label = document.createElement("label");
+        label.style.display = "flex";
+        label.style.alignItems = "center";
+        label.style.gap = "8px";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = t.done;
+        cb.onchange = () => { tasks[idx].done = cb.checked; saveAndRenderTasks(); };
+        const span = document.createElement("span");
+        span.textContent = t.text;
+        label.append(cb, span);
+        const del = document.createElement("button");
+        del.className = "del-btn";
+        del.textContent = "删除";
+        del.onclick = () => { tasks.splice(idx, 1); saveAndRenderTasks(); };
+        li.append(label, del);
+        listEl.appendChild(li);
+      });
+    }
+    document.getElementById("startBtn").onclick = () => {
+      if (timerId) return;
+      timerId = setInterval(() => {
+        if (seconds > 0) { seconds--; renderTimer(); }
+        else { clearInterval(timerId); timerId = null; pomoCount++; saveAndRenderTasks(); }
+      }, 1000);
+    };
+    document.getElementById("pauseBtn").onclick = () => { clearInterval(timerId); timerId = null; };
+    document.getElementById("resetBtn").onclick = () => { clearInterval(timerId); timerId = null; seconds = 25 * 60; renderTimer(); };
+    document.getElementById("addBtn").onclick = () => {
+      const val = inputEl.value.trim();
+      if (!val) return;
+      tasks.unshift({ text: val, done: false });
+      inputEl.value = "";
+      saveAndRenderTasks();
+    };
+    renderTimer();
+    saveAndRenderTasks();
+  </script>
+</body>
+</html>

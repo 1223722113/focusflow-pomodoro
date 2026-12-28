@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="description" content="FocusFlow — 按《4天用AI从零上线一个小工具》系列教程打造的极简暗黑毛玻璃番茄钟与今日专注清单。" />
+  <title>FocusFlow · 极简专注番茄钟</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338bdf8'/%3E%3Cstop offset='100%25' stop-color='%23f97316'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='%230f172a'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='url(%23g)' stroke-width='7' stroke-linecap='round' stroke-dasharray='96 30'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23f97316'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+  <div class="ambient-grid" aria-hidden="true"></div>
+
+  <main class="shell">
+    <section class="glass-app" aria-label="FocusFlow 番茄钟工作台">
+      <!-- Top Bar -->
+      <header class="app-header">
+        <div class="brand">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-name">FocusFlow</span>
+          <span class="version-chip">v1.0</span>
+        </div>
+        <div class="header-actions">
+          <div class="stat-pill" title="今日已完成番茄数与累计专注时长">
+            <span class="stat-dot" aria-hidden="true"></span>
+            <span>今日 <strong id="todayCount">0</strong> 番茄 · <strong id="todayMinutes">0</strong>m</span>
+          </div>
+          <button id="soundToggleBtn" class="icon-btn" type="button" aria-label="切换提示音" title="提示音开关">
+            <span id="soundIcon">🔊</span>
+          </button>
+          <button id="settingsToggleBtn" class="icon-btn" type="button" aria-label="自定义时长" title="时长设置">
+            ⚙
+          </button>
+        </div>
+      </header>
+
+      <!-- Collapsible Duration Settings Panel -->
+      <div id="settingsPanel" class="settings-panel" hidden>
+        <div class="settings-grid">
+          <label>
+            <span>专注 (分钟)</span>
+            <input id="cfgFocus" type="number" min="1" max="120" value="25" />
+          </label>
+          <label>
+            <span>短休息 (分钟)</span>
+            <input id="cfgShort" type="number" min="1" max="30" value="5" />
+          </label>
+          <label>
+            <span>长休息 (分钟)</span>
+            <input id="cfgLong" type="number" min="1" max="60" value="15" />
+          </label>
+        </div>
+        <div class="settings-footer">
+          <button id="testChimeBtn" class="mini-btn" type="button">试听提示音</button>
+          <button id="saveSettingsBtn" class="mini-btn primary" type="button">保存时长</button>
+        </div>
+      </div>
+
+      <!-- Mode Switcher -->
+      <nav class="mode-tabs" role="tablist" aria-label="专注模式切换">
+        <button class="mode-tab active" data-mode="focus" role="tab" aria-selected="true" type="button">深度专注</button>
+        <button class="mode-tab" data-mode="short" role="tab" aria-selected="false" type="button">短休息</button>
+        <button class="mode-tab" data-mode="long" role="tab" aria-selected="false" type="button">长休息</button>
+      </nav>
+
+      <!-- Active Focus Task Banner -->
+      <div id="activeTaskBanner" class="active-task-banner">
+        <span class="banner-label">当前目标</span>
+        <span id="activeTaskText" class="banner-text">点击下方任意待办设为当前专注目标</span>
+      </div>
+
+      <!-- Circular Luminous Timer Ring -->
+      <div class="timer-stage">
+        <div class="ring-container" id="ringContainer">
+          <svg class="progress-ring" viewBox="0 0 260 260" aria-hidden="true">
+            <defs>
+              <linearGradient id="focusRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#38bdf8" />
+                <stop offset="100%" stop-color="#f97316" />
+              </linearGradient>
+              <linearGradient id="breakRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#22c55e" />
+                <stop offset="100%" stop-color="#38bdf8" />
+              </linearGradient>
+              <filter id="ringGlow" x="-25%" y="-25%" width="150%" height="150%">
+                <feGaussianBlur stdDeviation="4" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+            <circle class="ring-bg" cx="130" cy="130" r="112" />
+            <circle id="ringProgress" class="ring-fg" cx="130" cy="130" r="112" filter="url(#ringGlow)" />
+          </svg>
+          <div class="ring-center">
+            <div id="timerDisplay" class="timer-digits" aria-live="off">25:00</div>
+            <div id="timerStatus" class="timer-status">准备开始专注</div>
+            <div id="cycleDots" class="cycle-dots" title="每完成 4 个专注周期自动推荐长休息"></div>
+          </div>
+        </div>
+
+        <!-- Primary Controls -->
+        <div class="controls-row">
+          <button id="resetBtn" class="btn btn-ghost" type="button" title="重置 (快捷键 R)">重置</button>
+          <button id="toggleBtn" class="btn btn-primary" type="button" title="开始 / 暂停 (快捷键 Space)">开始专注</button>
+          <button id="skipBtn" class="btn btn-ghost" type="button" title="跳到下一阶段">跳过</button>
+        </div>
+      </div>
+
+      <!-- Tasks Section -->
+      <section class="tasks-section" aria-label="今日专注清单">
+        <div class="tasks-head">
+          <div class="tasks-title-wrap">
+            <h2>今日专注清单</h2>
+            <span id="taskCounter" class="task-counter">0 / 0</span>
+          </div>
+          <div class="tasks-head-right">
+            <span class="storage-tag" id="storageTag">✓ 本地已保存</span>
+            <button id="clearDoneBtn" class="text-btn" type="button">清理已完成</button>
+          </div>
+        </div>
+
+        <form id="taskForm" class="task-form" autocomplete="off">
+          <input
+            id="taskInput"
+            type="text"
+            maxlength="80"
+            placeholder="添加今日专注目标，按回车..."
+            aria-label="添加新的专注任务"
+          />
+          <button class="add-btn" type="submit" aria-label="添加任务">＋ 添加</button>
+        </form>
+
+        <ul id="taskList" class="task-list"></ul>
+        <div id="emptyTasks" class="empty-state" hidden>
+          还没有待办事项，先写下今天最重要的一件事吧 ✨
+        </div>
+      </section>
+
+      <!-- Footer Shortcuts & Tutorial Attribution -->
+      <footer class="app-footer">
+        <span class="shortcuts-hint"><kbd>Space</kbd> 开始/暂停 · <kbd>R</kbd> 重置 · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 切模式</span>
+        <span class="footer-right">FocusFlow · 纯静态零依赖</span>
+      </footer>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
